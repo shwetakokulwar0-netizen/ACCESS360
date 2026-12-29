@@ -1,0 +1,6 @@
+{
+  "name": "ACCESS360",
+  "description": "Know the space. Navigate with confidence. Check public place accessibility, plan barrier-free journeys, verify reports, and test ramps before you visit.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
