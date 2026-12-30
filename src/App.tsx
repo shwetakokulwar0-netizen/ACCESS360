@@ -49,6 +49,7 @@ import {
 } from './services/storageService';
 import { clearAllMedia } from './services/idbService';
 import { categoryToFacility } from './services/accessService';
+import { apiClient } from './services/apiClient';
 
 import { LandingView } from './components/LandingView';
 import { OnboardingView } from './components/OnboardingView';
@@ -153,6 +154,33 @@ export default function App() {
     storageService.saveVideos(videos);
   }, [videos]);
 
+  // Hydrate or idempotently seed the backend REST API database on mount
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const boot = await apiClient.getBootstrap();
+      if (!active || !boot) return;
+      if (!boot.seeded) {
+        await apiClient.seedDatabase({
+          places,
+          reports,
+          journeys,
+          notifications,
+        });
+        return;
+      }
+      if (boot.places.length > 0) setPlaces(boot.places);
+      if (boot.reports.length > 0) setReports(boot.reports);
+      if (boot.journeys.length > 0) setJourneys(boot.journeys);
+      if (boot.notifications.length > 0) setNotifications(boot.notifications);
+    })();
+    return () => {
+      active = false;
+    };
+    // Run once on initial mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const scrollTop = () => window.scrollTo({ top: 0, behavior: 'smooth' });
 
   const goView = (next: AppView) => {
@@ -237,6 +265,7 @@ export default function App() {
 
   const handleCreateReport = (newReport: BarrierReport) => {
     setReports((prev) => [newReport, ...prev]);
+    void apiClient.createReport(newReport);
     const place = places.find((p) => p.id === newReport.placeId);
     pushNotification(
       {
@@ -276,6 +305,7 @@ export default function App() {
           : r
       )
     );
+    void apiClient.voteReport(reportId, profile.activeUserId, vote);
 
     if (justVerified) {
       const facilityKey = target.facilityKey || categoryToFacility(target.category);
@@ -319,6 +349,7 @@ export default function App() {
           : r
       )
     );
+    void apiClient.updateReportStatus(reportId, nextStatus);
 
     const facilityKey = target.facilityKey || categoryToFacility(target.category);
     if (facilityKey) {
@@ -363,6 +394,10 @@ export default function App() {
           : r
       )
     );
+    const target = reports.find((r) => r.id === reportId);
+    if (target) {
+      void apiClient.updateReportStatus(reportId, target.status, text, `${profile.name} (Manager)`);
+    }
   };
 
   const handleUploadAfterPhoto = (reportId: string, idbKey: string) => {
@@ -415,6 +450,7 @@ export default function App() {
           : p
       )
     );
+    void apiClient.movePin(placeId, lat, lng, confirmed !== undefined ? confirmed : false);
   };
 
   const handleAuditFacility = (
@@ -449,6 +485,12 @@ export default function App() {
           : p
       )
     );
+    void apiClient.auditFacility(placeId, key, {
+      status: patch.status,
+      measurement: patch.measurement,
+      note: patch.note,
+      lastVerified: patch.lastVerified,
+    });
   };
 
   const handleAddCustomJourneyStep = (placeId: string, step: JourneyStep) => {
@@ -492,6 +534,12 @@ export default function App() {
   const handleResetDemo = async () => {
     storageService.resetAllDemoData();
     await clearAllMedia().catch(() => {});
+    void apiClient.resetDatabase({
+      places: INITIAL_PLACES,
+      reports: INITIAL_REPORTS,
+      journeys: TASK_JOURNEYS,
+      notifications: INITIAL_NOTIFICATIONS,
+    });
     setProfile(DEFAULT_PROFILE);
     setPlaces(INITIAL_PLACES);
     setReports(INITIAL_REPORTS);

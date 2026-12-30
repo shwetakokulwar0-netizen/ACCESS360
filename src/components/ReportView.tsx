@@ -24,6 +24,7 @@ import {
 } from '../types';
 import { translations } from '../i18n/translations';
 import { categoryToFacility, suggestBarrierFromText } from '../services/accessService';
+import { apiClient } from '../services/apiClient';
 import { saveMediaBlob } from '../services/idbService';
 import { PrivacyBlurCanvas } from './PrivacyBlurCanvas';
 import { VoiceInputButton } from './VoiceInputButton';
@@ -98,17 +99,38 @@ export const ReportView: React.FC<ReportViewProps> = ({
   const [aiSuggestion, setAiSuggestion] = useState<{
     category: BarrierCategory;
     severity: BarrierSeverity;
+    reason?: string;
+    source?: 'gemini' | 'local';
   } | null>(null);
+  const [aiLoading, setAiLoading] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [lastCreatedCode, setLastCreatedCode] = useState<string | null>(null);
 
   const activeUser = demoUsers.find((u) => u.id === activeUserId) || demoUsers[0];
 
-  const handleAiSuggest = () => {
-    const suggestion = suggestBarrierFromText(description || category);
-    setAiSuggestion(suggestion);
-    setCategory(suggestion.category);
-    setSeverity(suggestion.severity);
+  const handleAiSuggest = async () => {
+    const text = description.trim() || category;
+    setAiLoading(true);
+    try {
+      const apiResult = await apiClient.analyzeBarrier(text, lang);
+      if (apiResult?.available && apiResult.category && apiResult.severity) {
+        setAiSuggestion({
+          category: apiResult.category,
+          severity: apiResult.severity,
+          reason: apiResult.reason,
+          source: 'gemini',
+        });
+        setCategory(apiResult.category);
+        setSeverity(apiResult.severity);
+        return;
+      }
+      const fallback = suggestBarrierFromText(text);
+      setAiSuggestion({ ...fallback, source: 'local' });
+      setCategory(fallback.category);
+      setSeverity(fallback.severity);
+    } finally {
+      setAiLoading(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -542,14 +564,17 @@ export const ReportView: React.FC<ReportViewProps> = ({
               <button
                 type="button"
                 onClick={handleAiSuggest}
-                className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-lg border border-teal-700/40 dark:border-teal-400/40 bg-teal-50/70 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 text-xs font-semibold"
+                disabled={aiLoading}
+                className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-lg border border-teal-700/40 dark:border-teal-400/40 bg-teal-50/70 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 text-xs font-semibold disabled:opacity-60"
               >
                 <Sparkles className="w-4 h-4" aria-hidden="true" />
-                <span>{t.report.aiSuggestBtn}</span>
+                <span>{aiLoading ? t.common.loading : t.report.aiSuggestBtn}</span>
               </button>
               {aiSuggestion && (
                 <span className="text-xs text-slate-600 dark:text-slate-400">
-                  {t.report.aiApplied}: {t.barrierCategories[aiSuggestion.category]} · {t.severities[aiSuggestion.severity]} — <strong>{t.report.aiSuggestedNote}</strong>
+                  {t.report.aiApplied}: {t.barrierCategories[aiSuggestion.category]} · {t.severities[aiSuggestion.severity]}
+                  {aiSuggestion.reason ? ` — ${aiSuggestion.reason}` : ''}
+                  {aiSuggestion.source === 'gemini' ? ' (Gemini AI)' : ''} — <strong>{t.report.aiSuggestedNote}</strong>
                 </span>
               )}
             </div>

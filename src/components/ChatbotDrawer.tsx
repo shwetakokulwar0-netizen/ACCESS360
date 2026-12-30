@@ -32,6 +32,7 @@ export const ChatbotDrawer: React.FC<ChatbotDrawerProps> = ({
 }) => {
   const t = translations[lang];
   const [input, setInput] = useState('');
+  const [sending, setSending] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: 'welcome',
@@ -59,7 +60,7 @@ export const ChatbotDrawer: React.FC<ChatbotDrawerProps> = ({
 
   const sendText = async (text: string) => {
     const trimmed = text.trim();
-    if (!trimmed) return;
+    if (!trimmed || sending) return;
     const userMsg: ChatMessage = {
       id: `user-${Date.now()}`,
       sender: 'user',
@@ -68,9 +69,18 @@ export const ChatbotDrawer: React.FC<ChatbotDrawerProps> = ({
     };
     setMessages((prev) => [...prev, userMsg]);
     setInput('');
+    setSending(true);
 
-    const reply = await answerChatQuery(trimmed, { lang, places, reports, needs });
-    setMessages((prev) => [...prev, reply]);
+    try {
+      const reply = await answerChatQuery(
+        trimmed,
+        { lang, places, reports, needs },
+        { endpointUrl: '/api/ai/chat' }
+      );
+      setMessages((prev) => [...prev, reply]);
+    } finally {
+      setSending(false);
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -153,6 +163,13 @@ export const ChatbotDrawer: React.FC<ChatbotDrawerProps> = ({
             </div>
           ))}
           <div ref={endRef} />
+          {sending && (
+            <div className="flex items-start">
+              <div className="rounded-2xl px-4 py-2.5 text-xs bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                {t.common.loading}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Input */}
@@ -172,8 +189,9 @@ export const ChatbotDrawer: React.FC<ChatbotDrawerProps> = ({
             />
             <button
               type="submit"
+              disabled={sending}
               aria-label={t.chat.send}
-              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-teal-700 hover:bg-teal-800 text-white shrink-0"
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-teal-700 hover:bg-teal-800 text-white shrink-0 disabled:opacity-50"
             >
               <Send className="w-4 h-4" aria-hidden="true" />
             </button>

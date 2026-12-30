@@ -37,14 +37,20 @@ export async function answerChatQuery(
         body: JSON.stringify({ query: rawQuery, lang, places, reports, needs }),
       });
       if (res.ok) {
-        const data = await res.json();
-        return {
-          id: `bot-${Date.now()}`,
-          sender: 'bot',
-          text: String(data.answer || t.chat.dontKnow),
-          timestamp: nowIso,
-          sourceNote: data.sourceNote || 'Server AI connector',
+        const data = (await res.json()) as {
+          available?: boolean;
+          answer?: string;
+          sourceNote?: string;
         };
+        if (data.available !== false && typeof data.answer === 'string' && data.answer.trim()) {
+          return {
+            id: `bot-${Date.now()}`,
+            sender: 'bot',
+            text: data.answer.trim(),
+            timestamp: nowIso,
+            sourceNote: data.sourceNote || 'Server AI connector',
+          };
+        }
       }
     } catch {
       // Fall through cleanly to local app-data matching

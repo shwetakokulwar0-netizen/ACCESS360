@@ -372,7 +372,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
       <div className="pt-2 flex flex-wrap items-center gap-3">
         <a
-          href="/access360-source.zip"
+          href="/api/download-zip"
           download="access360-source.zip"
           className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-slate-200 text-white dark:text-slate-950 text-sm font-semibold transition-colors"
         >
